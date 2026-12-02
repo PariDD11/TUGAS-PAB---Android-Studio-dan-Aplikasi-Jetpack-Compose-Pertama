@@ -22,6 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.example.shalatku.navigation.Home
+import com.example.shalatku.navigation.PrayerDetail
+import com.example.shalatku.ui.screens.PrayerDetailScreen
 import com.example.shalatku.ui.theme.ShalatkuTheme
 
 class MainActivity : ComponentActivity() {
@@ -74,12 +81,9 @@ fun ShalatkuApp(viewModel: SalatKuViewModel = viewModel()) {
                 onRefreshPrayerTimes = viewModel::loadPrayerTimes,
                 modifier = contentModifier
             )
-            1 -> TrackerScreen(
-                prayers = uiState.prayers,
-                donePrayers = uiState.donePrayers,
-                doneCount = uiState.doneCount,
-                onToggle = viewModel::togglePrayer,
-                onClear = viewModel::clearPrayers,
+            1 -> TrackerTabWithDetail(
+                viewModel = viewModel,
+                uiState = uiState,
                 modifier = contentModifier
             )
             2 -> TasbihScreen(
@@ -91,6 +95,39 @@ fun ShalatkuApp(viewModel: SalatKuViewModel = viewModel()) {
                 onIncrement = viewModel::incrementTasbih,
                 onReset = viewModel::resetTasbih,
                 modifier = contentModifier
+            )
+        }
+    }
+}
+
+// Helper: cari Prayer berdasarkan nama dari uiState saat ini
+fun getPrayerByName(uiState: SalatKuUiState, name: String): Prayer? =
+    uiState.prayers.find { it.name == name }
+
+// Nested NavHost di dalam tab Tracker: Home (list) -> PrayerDetail(name)
+@Composable
+fun TrackerTabWithDetail(
+    viewModel: SalatKuViewModel,
+    uiState: SalatKuUiState,
+    modifier: Modifier = Modifier
+) {
+    val navController = rememberNavController()
+    NavHost(navController = navController, startDestination = Home, modifier = modifier) {
+        composable<Home> {
+            TrackerScreen(
+                prayers = uiState.prayers,
+                donePrayers = uiState.donePrayers,
+                doneCount = uiState.doneCount,
+                onToggle = viewModel::togglePrayer,
+                onClear = viewModel::clearPrayers,
+                onPrayerClick = { name -> navController.navigate(PrayerDetail(name)) }
+            )
+        }
+        composable<PrayerDetail> { backStackEntry ->
+            val route = backStackEntry.toRoute<PrayerDetail>()
+            PrayerDetailScreen(
+                prayer = getPrayerByName(uiState, route.name),
+                onBack = { navController.popBackStack() }
             )
         }
     }
