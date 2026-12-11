@@ -96,8 +96,11 @@ fun ShalatkuApp(viewModel: SalatKuViewModel = viewModel()) {
         ) {
             composable<Home> {
                 HomeScreen(
-                    prayerTimes = uiState.prayerTimes,
-                    onRefreshPrayerTimes = viewModel::loadPrayerTimes
+                    uiState = uiState,
+                    onRefreshPrayerTimes = viewModel::loadPrayerTimes,
+                    onLoad = { viewModel.loadPrayers() },
+                    onLoadWithError = { viewModel.loadPrayers(shouldFail = true) },
+                    onCancel = viewModel::cancelLoading
                 )
             }
             composable<Tracker> {
