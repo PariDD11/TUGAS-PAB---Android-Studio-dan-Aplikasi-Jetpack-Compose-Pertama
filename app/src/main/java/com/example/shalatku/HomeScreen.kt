@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 @Composable
 fun HomeScreen(
@@ -30,6 +32,9 @@ fun HomeScreen(
     onLoad: () -> Unit,
     onLoadWithError: () -> Unit,
     onCancel: () -> Unit,
+    onSelectMethod: (Int) -> Unit = {},
+    onLoadQibla: () -> Unit = {},
+    onNextReminder: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -46,7 +51,10 @@ fun HomeScreen(
             uiState = uiState,
             onLoad = onLoad,
             onLoadWithError = onLoadWithError,
-            onCancel = onCancel
+            onCancel = onCancel,
+            onSelectMethod = onSelectMethod,
+            onLoadQibla = onLoadQibla,
+            onNextReminder = onNextReminder
         )
 
         Spacer(Modifier.height(16.dp))
@@ -67,6 +75,9 @@ fun PrayerLoadSection(
     onLoad: () -> Unit,
     onLoadWithError: () -> Unit,
     onCancel: () -> Unit,
+    onSelectMethod: (Int) -> Unit = {},
+    onLoadQibla: () -> Unit = {},
+    onNextReminder: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -77,6 +88,28 @@ fun PrayerLoadSection(
             Button(onClick = onLoad) { Text("Load") }
             OutlinedButton(onClick = onLoadWithError) { Text("Load (fail)") }
             OutlinedButton(onClick = onCancel) { Text("Cancel") }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        // Stage 4: AlAdhan calculation method (changing it reloads the schedule)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Method:", style = MaterialTheme.typography.bodyMedium)
+            FilterChip(
+                selected = uiState.calculationMethod == 2,
+                onClick = { onSelectMethod(2) },
+                label = { Text("2 · ISNA") }
+            )
+            FilterChip(
+                selected = uiState.calculationMethod == 4,
+                onClick = { onSelectMethod(4) },
+                label = { Text("4 · Umm Al-Qura") }
+            )
+        }
+        uiState.locationLabel?.let { label ->
+            Text(label, style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.height(8.dp))
 
@@ -93,11 +126,21 @@ fun PrayerLoadSection(
         uiState.errorMessage?.let { msg ->
             Text("Error: $msg", color = MaterialTheme.colorScheme.error)
         }
+        // Stage 1: reminder from jsonplaceholder; "Next Reminder" cycles id 1..5
         uiState.reminder?.let { r ->
-            Text(r, style = MaterialTheme.typography.bodySmall)
+            Text("Reminder #${uiState.reminderId}: $r", style = MaterialTheme.typography.bodySmall)
         }
-        uiState.qiblaDirection?.let { q ->
-            Text("Qibla direction: $q°", style = MaterialTheme.typography.bodySmall)
+        // Stage 5: qibla bearing (simple text version)
+        uiState.qiblaDirection?.let { degrees ->
+            Text(
+                "Qibla direction: ${degrees.roundToInt()}° from true North",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onNextReminder) { Text("Next Reminder") }
+            OutlinedButton(onClick = onLoadQibla) { Text("Load Qibla") }
         }
         Spacer(Modifier.height(8.dp))
 

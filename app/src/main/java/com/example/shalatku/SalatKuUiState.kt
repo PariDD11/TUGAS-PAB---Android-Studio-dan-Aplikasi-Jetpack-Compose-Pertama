@@ -13,7 +13,14 @@ data class SalatKuUiState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val reminder: String? = null,
+    // Stage 5: qibla bearing in degrees from true North
     val qiblaDirection: Double? = null,
+    // Stage 4: AlAdhan calculation method (2 = ISNA, 4 = Umm Al-Qura)
+    val calculationMethod: Int = 2,
+    // Stage 4: where the coordinates came from (device location or the fallback city)
+    val locationLabel: String? = null,
+    // Independent practice: which reminder id (1..5) is shown
+    val reminderId: Int = 1,
 ) {
     val doneCount: Int
         get() = donePrayers.size

@@ -6,33 +6,57 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-// M18: simulated network data source. Every function is a suspend function that
-// switches to Dispatchers.IO and waits with delay() (never Thread.sleep()).
+// Every function is a suspend function that switches to Dispatchers.IO.
+// M18 functions simulate the network with delay(); Stages 1, 4 and 5 call real APIs.
 class PrayerRepository {
 
+    // M18: simulated schedule (kept for reference; loadPrayers() now uses getPrayersFromApi)
     suspend fun getPrayers(): List<Prayer> =
         withContext(Dispatchers.IO) {
             delay(2000L) // simulated network latency
             samplePrayers
         }
 
+    // M18: simulated failure, still used by the "Load (fail)" button
     suspend fun getPrayersWithFailure(): List<Prayer> =
         withContext(Dispatchers.IO) {
             delay(1000L)
             throw IOException("No connection")
         }
 
-    suspend fun getReminder(): String =
+    // Stage 1: real reminder from jsonplaceholder.typicode.com (replaces the delay() version)
+    suspend fun getReminder(id: Int = 1): String =
         withContext(Dispatchers.IO) {
-            delay(1000L) // a second, independent slow call
-            "Reminder: don't forget to recite Al-Fatihah with presence of heart."
+            try {
+                val reminder = RetrofitClient.api.getReminder(id)
+                reminder.title
+            } catch (e: IOException) {
+                throw e // the ViewModel's catch (IOException) handles it
+            }
         }
 
-    // Independent practice: a third independent slow call
-    suspend fun getQiblaDirection(): Double =
+    // Stage 4: real prayer schedule for today from AlAdhan
+    suspend fun getPrayersFromApi(latitude: Double, longitude: Double, method: Int = 2): List<Prayer> =
         withContext(Dispatchers.IO) {
-            delay(1500L)
-            295.0 // degrees from true north (approximate value for Indonesia)
+            val today = SimpleDateFormat("dd-MM-yyyy", Locale.US).format(Date())
+            val response = AladhanClient.api.getTimings(today, latitude, longitude, method)
+            val t = response.data.timings
+            listOf(
+                Prayer(name = "Subuh", time = t["Fajr"] ?: "--:--"),
+                Prayer(name = "Dzuhur", time = t["Dhuhr"] ?: "--:--"),
+                Prayer(name = "Ashar", time = t["Asr"] ?: "--:--"),
+                Prayer(name = "Maghrib", time = t["Maghrib"] ?: "--:--"),
+                Prayer(name = "Isya", time = t["Isha"] ?: "--:--"),
+            )
+        }
+
+    // Stage 5: real qibla bearing (degrees from true North) from AlAdhan
+    suspend fun getQiblaDirection(latitude: Double, longitude: Double): Double =
+        withContext(Dispatchers.IO) {
+            AladhanClient.api.getQibla(latitude, longitude).data.direction
         }
 }

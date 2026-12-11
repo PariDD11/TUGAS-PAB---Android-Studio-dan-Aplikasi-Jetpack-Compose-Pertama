@@ -1,9 +1,27 @@
 package com.example.shalatku
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.shalatku.data.DatabaseProvider
+import com.example.shalatku.data.LocationProvider
+import com.example.shalatku.data.PrayerRepository
+import com.example.shalatku.data.SalatKuSettingsRepository
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -47,10 +65,44 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+// The ViewModel now needs a DAO, a settings repository and a location provider,
+// so the default no-arg viewModel() factory no longer works
+fun salatKuViewModelFactory(context: Context): ViewModelProvider.Factory = viewModelFactory {
+    initializer {
+        val appContext = context.applicationContext
+        SalatKuViewModel(
+            dao = DatabaseProvider.getDatabase(appContext).prayerLogDao(),
+            settingsRepository = SalatKuSettingsRepository(appContext),
+            locationProvider = LocationProvider(appContext),
+            repository = PrayerRepository()
+        )
+    }
+}
+
 @Composable
-fun ShalatkuApp(viewModel: SalatKuViewModel = viewModel()) {
+fun ShalatkuApp(
+    viewModel: SalatKuViewModel = viewModel(factory = salatKuViewModelFactory(LocalContext.current))
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
+
+    // Stage 4: ask for location once, then do the first load (with the fallback city if denied)
+    val context = LocalContext.current
+    var askedPermission by rememberSaveable { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { viewModel.loadOnStart() }
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted || askedPermission) {
+            viewModel.loadOnStart()
+        } else {
+            askedPermission = true
+            permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+    }
 
     // The current destination drives both the selected item and the bar's visibility
     val entry by navController.currentBackStackEntryAsState()
@@ -100,7 +152,10 @@ fun ShalatkuApp(viewModel: SalatKuViewModel = viewModel()) {
                     onRefreshPrayerTimes = viewModel::loadPrayerTimes,
                     onLoad = { viewModel.loadPrayers() },
                     onLoadWithError = { viewModel.loadPrayers(shouldFail = true) },
-                    onCancel = viewModel::cancelLoading
+                    onCancel = viewModel::cancelLoading,
+                    onSelectMethod = viewModel::setCalculationMethod,
+                    onLoadQibla = viewModel::loadQibla,
+                    onNextReminder = viewModel::nextReminder
                 )
             }
             composable<Tracker> {
